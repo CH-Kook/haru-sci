@@ -413,6 +413,50 @@ h1.screen-title{font-family:var(--serif);font-size:26px;font-weight:700;letter-s
   #tabbar{ max-width:860px; }
   #session{ max-width:860px; }
 }
+/* 홈: 기존 노트 색과 서체를 유지하며 학습 동선만 우선한다. */
+.home-hero { padding: 20px; }
+.home-hero h2,.trial-result h2 { font-family: var(--serif); font-size: clamp(21px, 5vw, 27px); line-height: 1.28; margin: 6px 0 7px; }
+.home-hero p,.trial-result p { font-size: 14px; line-height: 1.65; color: var(--ink-soft); margin: 0 0 14px; }
+.home-hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 7px; }
+.home-hero-links button { padding: 6px 4px; min-height: 44px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+#home-levels { scroll-margin-top: 18px; }
+/* 퀴즈: 본문만 스크롤되고 진행·다음 버튼은 같은 자리에 남는다. */
+.quiz-session-top{display:grid;grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:auto 6px;gap:4px 10px;flex:none}
+.quiz-session-top .sess-close{grid-row:1 / 3;display:grid;place-items:center;min-width:44px;min-height:44px}
+.quiz-session-title{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink-soft)}
+.quiz-session-count{grid-column:3;font-size:13px;font-weight:700;white-space:nowrap;color:var(--ink)}
+.quiz-session-top .sess-track{grid-column:2 / 4;width:100%}
+.quiz-session-body{min-height:0;overscroll-behavior-y:contain}
+.quiz-session-foot{flex:none;display:grid;gap:6px;padding-top:8px;background:var(--paper);border-top:1px solid var(--line)}
+.quiz-session-foot .btn{min-height:46px}
+.quiz-session-foot .btn:disabled{opacity:.65;cursor:default}
+.quiz-session-status{margin:0;min-height:1.45em;font-size:13px;line-height:1.45;font-weight:700;color:var(--ink-soft)}
+.quiz-session-status[data-outcome="correct"],.quiz-session-body .explain .verdict.ok{color:#28633a}
+.quiz-session-status[data-outcome="incorrect"]{color:#a02c22}
+.quiz-session-body .choice.picked-right{border-color:var(--good);background:var(--good-soft)}
+
+.explore-intro{margin:-8px 0 14px;color:var(--ink-soft);font-size:14px}
+.explore-subjects,.explore-levels{display:flex;flex-wrap:wrap;gap:6px}
+.explore-choice{min-height:44px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.explore-choice[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+.explore-stage-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:var(--ink-soft);font-size:13px}
+.explore-filters{margin:10px 0 14px;color:var(--ink-soft);font-size:13px}
+.explore-filters summary{cursor:pointer;padding:8px 0;min-height:40px}
+.explore-filters select{max-width:100%;min-height:44px;margin-left:8px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.explore-topic-list{display:grid;gap:8px}
+.explore-topic{border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
+.explore-topic.is-locked{opacity:.65}
+.explore-topic-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:50px;padding:11px 13px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;text-align:left}
+button.explore-topic-toggle{cursor:pointer}
+.explore-topic-title{min-width:0;flex:1;font-size:15px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.explore-topic-title small{display:block;margin-top:2px;color:var(--ink-soft);font-weight:400}
+.explore-topic-status,.explore-chevron{color:var(--ink-soft);font-size:12px}
+.explore-topic-status{flex:0 0 auto}
+.explore-topic-detail{border-top:1px solid var(--line);padding:12px 13px}
+.explore-topic-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.explore-topic-actions .btn{flex:1 1 125px;min-height:44px;padding:8px;font-size:14px}
+.explore-detail-note{margin:8px 0 0;color:var(--ink-soft);font-size:13px}
+.explore-topic-toggle:focus-visible,.explore-choice:focus-visible,.explore-filters :focus-visible,.explore-topic-actions button:focus-visible{outline:2px solid var(--coral-active);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -952,7 +996,7 @@ function armExitGuard(){
 }
 window.addEventListener('popstate', () => {
   if($('#session').classList.contains('open')){
-    if(sess && sess.phase !== 'done' && !abandonConfirmed){
+    if(sess && !sess.isTrial && sess.phase !== 'done' && !abandonConfirmed){
       openModalHistory();       // 뒤로가기로 빠진 히스토리 한 칸을 다시 채워, 취소 시 모달 안에 그대로 남는다
       confirmCloseSession();
       return;
@@ -1008,6 +1052,7 @@ function buildSession(unitId){
 /* 세션 도중 상태 저장 — 앱을 닫아도 나중에 이어할 수 있게 스냅샷을 남긴다.
    phase가 'done'이 되면(정상 종료) 스냅샷을 지운다. */
 function persistSessionSnapshot(){
+  if(sess?.isTrial) return;
   if(!sess || sess.phase === 'done'){ S.pendingSession = null; save(); return; }
   S.pendingSession = {
     unitId: sess.unitId, isDrill: !!sess.isDrill,
@@ -1064,11 +1109,16 @@ function discardPendingAndProceed(){
   const fn = pendingProceedAfterDiscard; pendingProceedAfterDiscard = null;
   if(fn) fn();
 }
+let resumingSession = false;
 async function resumePendingSession(){
   const p = S.pendingSession;
+  if(!p || resumingSession || sess || $('#session').classList.contains('open')) return;
+  resumingSession = true;
   hideConfirm();
   try { await ensureLoaded(p.topics||[]); }
   catch(e){ toast('콘텐츠를 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.'); return; }
+  finally { resumingSession = false; }
+  if(S.pendingSession !== p || sess || $('#session').classList.contains('open')) return;
   sess = { unitId:p.unitId, isDrill:p.isDrill, stage:p.stage, topics:p.topics, steps:p.steps, idx:p.idx, correct:p.correct, answered:false, phase:'run' };
   pendingProceedAfterDiscard = null;
   openModalHistory();
@@ -1164,12 +1214,47 @@ async function startSession(unitId, opts){
   $('#session').classList.add('open');
   renderSession();
 }
+let loadingTrial = false;
+async function startQuickTrial(){
+  if(loadingTrial || sess || $('#session').classList.contains('open')) return;
+  loadingTrial = true;
+  const unitId = 'p1-motion', stage = 'ms';
+  try {
+    await ensureLoaded([unitId]);
+    if(tab!=='home' || sess || $('#session').classList.contains('open')) return;
+    const questions = QUESTIONS[unitId] || [];
+    const card = (CARDS[unitId] || []).find(c => c.stage===stage &&
+      questions.some(q => q.stage===stage && q.card===c.id));
+    const question = card && questions.find(q => q.stage===stage && q.card===card.id);
+    if(!question) throw new Error('missing trial content');
+    sess = {unitId, stage, topics:[unitId], isTrial:true, isDrill:false,
+      steps:[{type:'card',id:card.id},{type:'q',id:nsKey(unitId,question.id)}],
+      idx:0, correct:0, answered:false, phase:'run'};
+    openModalHistory();
+    $('#session').classList.add('open');
+    renderSession();
+  } catch(e){
+    toast('맛보기를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+  } finally{
+    loadingTrial = false;
+  }
+}
+function goToLevelCheck(){
+  const el = $('#home-levels');
+  if(!el) return;
+  el.scrollIntoView({block:'start'});
+  el.focus({preventScroll:true});
+}
+function continueAfterQuickTrial(){
+  postCloseAction = () => startSession('p1-motion');
+  closeSession();
+}
 /* 결과 화면(phase='done')에서 닫을 때는 확인 없이 바로 닫는다 */
 function closeSession(){ closeModal(); }
 /* 세션 도중(진행 중) 닫으려 할 때는 한 번 확인한다 — × 버튼과 뒤로가기 모두 여기를 거친다 */
 let abandonConfirmed = false;
 function confirmCloseSession(){
-  if(!sess || sess.phase === 'done'){ closeModal(); return; }
+  if(!sess || sess.isTrial || sess.phase === 'done'){ closeModal(); return; }
   showConfirm(`
     <h3>학습을 중단하시겠습니까?</h3>
     <p>지금까지 푼 문제는 저장돼 있어요. 나중에 이어서 하실 수 있어요.</p>
@@ -1543,7 +1628,7 @@ function sessLabel(){
 
 /* 일반 주제 학습 세션(양치기·개념 다시보기 제외)에서만 단계를 직접 바꿀 수 있게 한다 */
 function stageSwitcherHtml(){
-  if(sess.isDrill || sess.isCardReview) return '';
+  if(sess.isTrial || sess.isDrill || sess.isCardReview) return '';
   const meta = topicMeta(sess.unitId);
   if(!meta || !meta.stages || meta.stages.length<2) return '';
   return `<div style="display:flex;gap:5px;padding:0 18px 10px">
@@ -1577,7 +1662,7 @@ function confirmSwitchSessionStage(stage){
 function renderSession(){
   const el = $('#session');
   if(!sess) return;
-  if(sess.phase === 'done'){ renderResult(el); return; }
+  if(sess.phase === 'done'){ sess.isTrial ? renderQuickTrialResult(el) : renderResult(el); return; }
   const head = `
     <div class="sess-top">
       <button class="sess-close" onclick="confirmCloseSession()" aria-label="세션 닫기">×</button>
@@ -1619,27 +1704,37 @@ function renderSession(){
   }
   const qNum = sess.steps.slice(0, sess.idx+1).filter(s=>s.type==='q').length;
   const qTotal = sess.steps.filter(s=>s.type==='q').length;
-  el.innerHTML = head + `
-    <div class="sess-body">
+  el.innerHTML = `
+    <div class="sess-top quiz-session-top">
+      <button class="sess-close" onclick="confirmCloseSession()" aria-label="세션 닫기">×</button>
+      <span class="quiz-session-title">${esc(sess.isTrial ? '1분 맛보기' : sessLabel())}</span>
+      <span class="mono quiz-session-count" aria-label="${qTotal}문제 중 ${qNum}번째">${qNum}/${qTotal}</span>
+      <div class="sess-track" aria-hidden="true"><i style="width:${Math.round(100*qNum/qTotal)}%"></i></div>
+    </div>
+    ${stageSwitcherHtml()}
+    <div class="sess-body quiz-session-body">
       <div style="display:flex;gap:6px;align-items:center" class="q-level">
-        <span class="eyebrow">Q${qNum} / ${qTotal}</span>
         <span class="chip badge-ready">${LV[q.level]}</span>
         ${isRepeat?'<span class="chip" style="background:var(--redpen-soft);color:var(--redpen)">전에 푼 문제</span>':''}
         ${q.type==='misc'?'<span class="chip badge-soon">오개념 판별</span>':''}
       </div>
-      <p class="q-text">${esc(q.q)}</p>
+      <p class="q-text" id="sessionQuestion" tabindex="-1">${esc(q.q)}</p>
       ${q.fig ? `<figure class="figure q-figure">${q.fig}${q.figcap?`<figcaption>${q.figcap}</figcaption>`:''}</figure>` : ''}
       <div class="grade-wrap" id="gradeWrap">${choicesHtml}<div class="grade-mark" id="gradeMark"></div></div>
       <div id="explainBox"></div>
     </div>
-    <div class="sess-foot" id="sessFoot"></div>`;
+    <div class="sess-foot quiz-session-foot" id="sessFoot">
+      <p class="quiz-session-status" id="sessionAnswerStatus" role="status" aria-atomic="true">답을 선택해 주세요.</p>
+      <button class="btn btn-primary" id="sessionNext" onclick="nextQ()" disabled>${sess.idx+1>=sess.steps.length?'결과 보기':'다음 문제'}</button>
+    </div>`;
 
   triggerMathRender(el);
+  $('#sessionQuestion').focus({preventScroll:true});
 }
 
 function nextCard(){
   const step = sess.steps[sess.idx];
-  S.seenCards[nsKey(sess.unitId, step.id)] = true; save();
+  if(!sess.isTrial){ S.seenCards[nsKey(sess.unitId, step.id)] = true; save(); }
   advanceStep();
 }
 
@@ -1660,15 +1755,18 @@ function answer(picked){
   const ok = picked === correctIdx;
 
   /* 기록 */
-  const at = S.attempts[qId] || {tries:0, correct:0};
-  at.tries++; if(ok) at.correct++;
-  S.attempts[qId] = at;
-  S.qMeta[qId] = {q: q.q, topic: q.unit};   // 미로딩 상태에서도 목록에 표시·복습 로드 가능
-  S.stats.answered++; if(ok){ S.stats.correct++; sess.correct++; }
-  save();
+  if(ok) sess.correct++;
+  if(!sess.isTrial){
+    const at = S.attempts[qId] || {tries:0, correct:0};
+    at.tries++; if(ok) at.correct++;
+    S.attempts[qId] = at;
+    S.qMeta[qId] = {q: q.q, topic: q.unit};   // 미로딩 상태에서도 목록에 표시·복습 로드 가능
+    S.stats.answered++; if(ok) S.stats.correct++;
+    save();
+  }
 
   /* 선택지 잠금 + 표시 */
-  document.querySelectorAll('.choice').forEach(b=>{
+  $('#gradeWrap').querySelectorAll('.choice').forEach(b=>{
     b.disabled = true;
     const i = +b.dataset.i;
     if(i===picked) b.classList.add(ok?'picked-right':'picked-wrong');
@@ -1700,14 +1798,21 @@ function answer(picked){
   const reported = S.reports.some(r=>r.qId===qId);
   $('#explainBox').innerHTML = `
     <div class="explain">
-      <div class="verdict ${ok?'ok':'no'}">${ok?'정답!':'오답'}</div>
+      <div class="verdict ${ok?'ok':'no'}">${ok?'정답':'오답 · 다시 생각해 볼 점'}</div>
       ${esc(q.ex)}
       <div><button class="report-btn ${reported?'done':''}" data-report-id="${qId}" onclick="${reported?'':`openReportModal('question','${qId}')`}">${reported?'신고 접수됨':'이 문제 신고하기'}</button></div>
     </div>`;
 
   triggerMathRender($('#explainBox'));
 
-  $('#sessFoot').innerHTML = `<button class="btn btn-primary" onclick="nextQ()">${sess.idx+1>=sess.steps.length?'결과 보기':'다음 문제'}</button>`;
+  const outcome = $('#sessionAnswerStatus');
+  outcome.dataset.outcome = ok ? 'correct' : 'incorrect';
+  outcome.textContent = ok ? '정답이에요' : '오답이에요 · 해설을 확인해 보세요';
+  const next = $('#sessionNext');
+  next.disabled = false;
+  if(document.activeElement === document.body || document.activeElement?.classList.contains('choice')){
+    next.focus({preventScroll:true});
+  }
 }
 
 function nextQ(){ advanceStep(); }
@@ -1715,6 +1820,12 @@ function nextQ(){ advanceStep(); }
 function finishSession(){
   SFX.complete();
   sess.phase = 'done';
+  if(sess.isTrial){
+    S.quickTrialCompleted = true;
+    save();
+    renderQuickTrialResult($('#session'));
+    return;
+  }
   S.pendingSession = null;          // 정상 종료했으니 이어할 스냅샷은 더 이상 필요 없음
   markAttendance();                 // 실제 달력 날짜로 출석 기록
   S.streak = attendanceStreak();    // 표시용 스트릭도 실제 날짜 기준
@@ -1734,6 +1845,21 @@ function finishSession(){
   });
   save();
   renderSession();
+}
+
+function renderQuickTrialResult(el){
+  el.innerHTML = `
+    <div class="sess-top"><button class="sess-close" onclick="closeSession()" aria-label="닫기">×</button><div class="sess-track"><i style="width:100%"></i></div><span class="mono">1 / 1</span></div>
+    <div class="sess-body trial-result">
+      <span class="eyebrow">첫 과학 노트</span>
+      <h2 id="trial-result-heading" tabindex="-1">1분 맛보기 완료</h2>
+      <p>맛보기는 진도와 정답률에 포함되지 않아요. 이번에는 첫 속력 주제를 처음부터 공부해 볼까요?</p>
+    </div>
+    <div class="sess-foot">
+      <button class="btn btn-red" onclick="continueAfterQuickTrial()">속력 학습 시작</button>
+      <button class="btn btn-ghost" onclick="closeSession()">홈으로</button>
+    </div>`;
+  $('#trial-result-heading').focus({preventScroll:true});
 }
 
 function renderResult(el){
@@ -1902,6 +2028,10 @@ function attendanceCalendar(){
 }
 
 function renderHome(){
+  const pending = S.pendingSession;
+  const firstVisit = !pending && !S.quickTrialCompleted && !S.stats.answered &&
+    !Object.keys(S.seenCards).length && !Object.keys(S.diagDone).length && !Object.keys(S.studyDates).length;
+  const pendingName = pending && (pending.isDrill ? '문제풀기' : unitName(pending.unitId));
   const domainSpots = DOMAINS.map(d=>({d, info:nextTopicInfo(d.id)}));
   const spotlight = domainSpots.find(x=>x.info && !x.info.done) || domainSpots.filter(x=>x.info).pop();
   if(spotlight && spotlight.info && !spotlight.info.done){
@@ -1918,8 +2048,25 @@ function renderHome(){
       <span style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:15px;color:var(--coral-active);letter-spacing:0">Haru-Sci</span>
     </div>
     <p style="font-size:13.5px;color:var(--ink-soft);margin-bottom:18px">현대인을 위한 최소한의 과학 교양</p>
+    ${pending ? `
+    <section class="card today-card home-hero" aria-label="이어서 학습">
+      <span class="eyebrow">이어쓰기</span>
+      <h2>${esc(pendingName || '학습 중인 세션')}</h2>
+      <p>지난번에 멈춘 카드나 문제부터 다시 열어요.</p>
+      <button class="btn btn-red" onclick="resumePendingSession()">이어서 학습</button>
+    </section>` : firstVisit ? `
+    <section class="card today-card home-hero" aria-label="1분 맛보기">
+      <span class="eyebrow">첫 과학 노트</span>
+      <h2>빠르기란 무엇일까요?</h2>
+      <p>과학 카드 1장과 퀴즈 1문제로 하루사이를 먼저 경험해 보세요.</p>
+      <button class="btn btn-red" onclick="startQuickTrial()">1분 맛보기</button>
+      <div class="home-hero-links">
+        <button type="button" onclick="goToLevelCheck()">내 수준 진단</button>
+        <button type="button" onclick="setTab('explore')">주제 둘러보기</button>
+      </div>
+    </section>` : `
     <div class="card today-card">
-      <span class="eyebrow">TODAY'S SESSION</span>
+      <span class="eyebrow">오늘의 학습</span>
       ${spotlight && spotlight.info && !spotlight.info.done ? (() => {
         const tid = spotlight.info.topic.id;
         const tStage = currentStage(tid);
@@ -1942,12 +2089,12 @@ function renderHome(){
         <p style="font-size:14.5px;color:var(--ink-soft);margin:8px 0 14px">모든 과목의 주제를 완주했어요 🎉 탐색 탭에서 카드별 정답률을 채워보세요.</p>
         <button class="btn btn-ghost" onclick="setTab('explore')">주제 둘러보기</button>
       `}
-    </div>
+    </div>`}
 
-    ${attendanceCalendar()}
+    ${firstVisit ? '' : attendanceCalendar()}
 
-    <div class="section-label">과목별 진행 · 내 수준</div>
-    ${(Object.keys(S.diagDone).length===0 && !S.diagBannerDismissed) ? `<div class="card" style="margin-bottom:10px;border-color:var(--coral);background:var(--coral-soft)">
+    <div class="section-label" id="home-levels" tabindex="-1">과목별 진행 · 내 수준</div>
+    ${(!firstVisit && Object.keys(S.diagDone).length===0 && !S.diagBannerDismissed) ? `<div class="card" style="margin-bottom:10px;border-color:var(--coral);background:var(--coral-soft)">
       <b style="font-size:14px;color:var(--coral-active)">3분이면 충분해요 — 먼저 수준을 진단해 보세요</b>
       <p style="font-size:13px;color:var(--ink-soft);margin:4px 0 0">과목마다 우측의 <b>진단</b>을 누르면 ${STAGE_LABEL.hs} 기준 성취도에 따라 ${STAGE_LABEL.ms}/${STAGE_LABEL.ug} 단계로 자동 유도 분기하여 맞춤형 수준을 설정해줍니다. 헤매지 않고 딱 맞는 난이도부터 시작할 수 있어요.</p>
       <button class="chip" style="cursor:pointer;margin-top:10px;border:1px solid var(--line);background:transparent;color:var(--ink-faint)" onclick="confirmSkipDiagnostic()">진단 건너뛰기</button>
@@ -1973,105 +2120,84 @@ function renderHome(){
     </div>`;
 }
 
+
 let exploreDomain = 'physics';
-function goExplore(did){ exploreDomain = did; setTab('explore'); }
-
-let exploreTag = null;   // 선택된 태그 (null=전체)
-
+let exploreTag = null;
+let openExploreTopicId = null;
+function goExplore(did){
+  if(did !== exploreDomain){
+    openExploreTopicId = null;
+    if(exploreTag && !allTopics(did).some(t=>(t.tags||[]).includes(exploreTag))) exploreTag = null;
+  }
+  exploreDomain = did;
+  if(tab === 'explore') rerenderExplore('explore-subject-' + did);
+  else setTab('explore');
+}
 function domainMeta(did){ return DOMAINS.find(x=>x.id===did); }
-
+function rerenderExplore(focusId, openFilters=false){
+  if(tab !== 'explore') return;
+  $('#screen').innerHTML = renderExplore();
+  if(openFilters) $('#explore-filters').open = true;
+  if(focusId) document.getElementById(focusId)?.focus({preventScroll:true});
+}
+function toggleExploreTopic(topicId){
+  openExploreTopicId = openExploreTopicId===topicId ? null : topicId;
+  rerenderExplore('explore-topic-' + topicId);
+}
 function topicCard(t){
   const d = domainMeta(t.domain);
-  const cur = currentStage(t.id);
-  const tagHtml = t.tags.map(tag=>`<span onclick="event.stopPropagation();pickTag('${tag}')" style="cursor:pointer;font-size:12px;color:${exploreTag===tag?'#fff':'var(--ink-faint)'};background:${exploreTag===tag?d.color:'var(--paper)'};border:1px solid var(--line);border-radius:99px;padding:1px 8px">#${tag}</span>`).join(' ');
-  const stageBadges = (t.stages||[]).map(s=>`<button onclick="event.stopPropagation();pickTopicStage('${t.id}','${s}')" style="cursor:pointer;font-family:inherit;font-size:11px;padding:0 6px;border-radius:99px;border:1px solid ${s===cur?d.color:'var(--line)'};color:${s===cur?'#fff':'var(--ink-faint)'};background:${s===cur?d.color:'transparent'}">${STAGE_LABEL[s]}</button>`).join(' ');
-  /* 진행 상황: 완주 여부는 항상 정확(로컬 저장), 진행률(%)은 이 주제 문제가 이미 로드된 경우에만 실측치 표시 */
-  const graduated = !!S.graduatedTopics[t.id];
-  const started = topicStarted(t.id);
-  const loaded = QUESTIONS[t.id] && QUESTIONS[t.id].length;
+  const levels = STAGE_ORDER.filter(s=>(t.stages||[]).includes(s));
+  const stage = currentStage(t.id);
+  const cur = levels.includes(stage) ? stage : levels[0];
+  const graduated = !!S.graduatedTopics[t.id], started = topicStarted(t.id), loaded = !!QUESTIONS[t.id]?.length;
   const pct = loaded ? unitProgress(t.id) : null;
   const acc = graduated && loaded ? topicOverallAccuracy(t.id) : null;
-  const perfectStage = loaded ? topicPerfectStage(t.id) : null;
-  const head = t.ready
-    ? `onclick="startSession('${t.id}')" class="unit-item" style="flex-wrap:wrap"`
-    : `class="unit-item locked" style="flex-wrap:wrap"`;
-  const statusBadge = !t.ready
-    ? `<span class="chip badge-soon">준비 중</span>`
-    : graduated
-      ? ''
-      : started
-        ? `<span class="chip badge-ready">${STAGE_LABEL[cur]} 학습 중${pct!=null?` · ${pct}%`:''}</span>`
-        : `<span class="chip badge-ready">학습</span>`;
-  return `<div ${head}>
-    ${graduated ? `<div class="topic-stamp">완주</div>` : ''}
-    <div style="display:flex;align-items:center;gap:10px;width:100%">
-      <span class="domain-dot" style="background:${t.ready?d.color:'var(--line)'}"></span>
-      <span class="u-name" style="flex:1">${t.title}</span>
-      ${exploreDomain==='all'?`<span class="chip" style="background:var(--paper);color:${d.color};border:1px solid var(--line)">${d.name}</span>`:''}
-      ${statusBadge}
-      ${perfectStage ? `<span class="perfect-badge">완벽 · ${STAGE_LABEL[perfectStage]}</span>` : ''}
-    </div>
-    ${pct!=null && started && !graduated ? `<div class="progress-bar" style="margin:6px 0 0 20px"><div class="progress-fill" style="width:${pct}%;background:${d.color}"></div></div>` : ''}
-    ${acc!=null ? `<div style="font-size:12px;color:var(--ink-soft);margin:5px 0 0 20px">정답률 ${acc}%</div>` : ''}
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-left:20px;margin-top:7px">
-      ${stageBadges?`<span style="display:flex;gap:4px">${stageBadges}</span>`:''}
-      <span style="display:flex;gap:5px;flex-wrap:wrap">${tagHtml}</span>
-      ${started?`<span onclick="event.stopPropagation();openCardBrowser('${t.id}')" style="cursor:pointer;font-size:11.5px;color:${d.color};text-decoration:underline;text-underline-offset:2px">카드별 정답률 보기</span>`:''}
-    </div>
-  </div>`;
+  const perfect = loaded ? topicPerfectStage(t.id) : null;
+  const open = t.ready && openExploreTopicId===t.id;
+  const id = esc(t.id);
+  const status = !t.ready ? '준비 중' : graduated ? '완주' : cur ? STAGE_LABEL[cur] + (started ? ' 학습 중' : '') + (started && pct!=null ? ' · '+pct+'%' : '') : '학습 가능';
+  const title = `<span class="domain-dot" aria-hidden="true" style="background:${t.ready?d.color:'var(--line)'}"></span><span class="explore-topic-title">${esc(t.title)}${exploreDomain==='all'?`<small>${esc(d.name)}</small>`:''}</span><span class="explore-topic-status">${status}</span>`;
+  return `<article class="explore-topic${t.ready?'':' is-locked'}">
+    ${t.ready ? `<button type="button" class="explore-topic-toggle" id="explore-topic-${id}" aria-expanded="${open}" aria-controls="explore-detail-${id}" onclick="toggleExploreTopic('${id}')">${title}<span class="explore-chevron" aria-hidden="true">${open?'▴':'▾'}</span></button>` : `<div class="explore-topic-toggle">${title}</div>`}
+    ${t.ready?`<div class="explore-topic-detail" id="explore-detail-${id}" ${open?'':'hidden'}>${open?`
+      <div class="explore-levels" role="group" aria-label="학습 단계">${levels.map(s=>`<button type="button" class="explore-choice" id="explore-level-${id}-${s}" aria-pressed="${s===cur}" onclick="pickTopicStage('${id}','${s}')">${STAGE_LABEL[s]}</button>`).join('')}</div>
+      ${acc!=null || perfect?`<p class="explore-detail-note">${[acc!=null?'주제 정답률 '+acc+'%':'',perfect?'완벽 · '+STAGE_LABEL[perfect]:''].filter(Boolean).join(' / ')}</p>`:''}
+      <div class="explore-topic-actions">
+        ${!graduated?`<button type="button" class="btn btn-primary" onclick="startExploreTopic('${id}','${cur||''}')">${started?'학습 계속하기':'이 주제 시작'}</button>`:''}
+        <button type="button" class="btn ${graduated?'btn-primary':'btn-ghost'}" onclick="openCardBrowser('${id}')">${started?'카드 다시보기':'개념 카드 보기'}</button>
+      </div>`:''}</div>`:''}
+  </article>`;
 }
-
-function pickTag(tag){ exploreTag = (exploreTag===tag)?null:tag; render(); }
+function startExploreTopic(topicId, stage){
+  if(stage && stage !== currentStage(topicId)) setTopicStage(topicId, stage);
+  startSession(topicId);
+}
+function pickTag(tag){
+  exploreTag = tag || null;
+  openExploreTopicId = null;
+  rerenderExplore('explore-tag-select', true);
+}
 function pickTopicStage(topicId, stage){
   if(currentStage(topicId) === stage) return;
-  showConfirm(`
-    <h3>${STAGE_LABEL[stage]} 단계로 바꿀까요?</h3>
-    <p>${esc(unitName(topicId))}의 학습 단계가 <b>${STAGE_LABEL_TO[stage]}</b> 바뀝니다.</p>
-    <div class="confirm-actions">
-      <button class="btn btn-ghost" style="flex:1" onclick="hideConfirm()">취소</button>
-      <button class="btn btn-primary" style="flex:1" onclick="confirmPickTopicStage('${topicId}','${stage}')">바꾸기</button>
-    </div>`);
+  showConfirm(`<h3>${STAGE_LABEL[stage]} 단계로 바꿀까요?</h3><p>${esc(unitName(topicId))}의 학습 단계가 <b>${STAGE_LABEL_TO[stage]}</b> 바뀝니다.</p><div class="confirm-actions"><button class="btn btn-ghost" style="flex:1" onclick="hideConfirm()">취소</button><button class="btn btn-primary" style="flex:1" onclick="confirmPickTopicStage('${topicId}','${stage}')">바꾸기</button></div>`);
 }
 function confirmPickTopicStage(topicId, stage){
   hideConfirm();
   setTopicStage(topicId, stage);
   toast(`${STAGE_LABEL[stage]} 단계로 바꿨어요`);
-  render();
+  rerenderExplore('explore-level-' + topicId + '-' + stage);
 }
-
 function renderExplore(){
-  let topics = allTopics(exploreDomain);
-  if(exploreTag) topics = topics.filter(t=>t.tags.includes(exploreTag));
-
-  const domainChips = [{id:'all',name:'전체',color:'var(--ink)'}, ...DOMAINS].map(x=>
-    `<button class="chip" style="cursor:pointer;padding:6px 13px;border:1px solid ${x.id===exploreDomain?x.color:'var(--line)'};background:${x.id===exploreDomain?x.color:'var(--card)'};color:${x.id===exploreDomain?'#fff':'var(--ink-soft)'}" onclick="goExplore('${x.id}')">${x.name}</button>`
-  ).join('');
-
-  const tagChips = allTags().map(tag=>
-    `<button class="chip" style="cursor:pointer;flex-shrink:0;border:1px solid ${exploreTag===tag?'var(--redpen)':'var(--line)'};background:${exploreTag===tag?'var(--redpen)':'var(--card)'};color:${exploreTag===tag?'#fff':'var(--ink-faint)'}" onclick="pickTag('${tag}')">#${tag}</button>`
-  ).join('');
-
-  /* 특정 과목 선택 시 안내 바 — 단계는 더 이상 수동으로 고르지 않는다.
-     진단이 시작 단계를 정하고, 주제마다 완주하면 자동으로 다음 단계로 승급된다. */
-  let stageBar = '';
-  if(exploreDomain!=='all'){
-    const startStage = S.subjectStage[exploreDomain]||'ms';
-    stageBar = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:var(--ink-soft)">
-      <span>진단 시작 단계 <b style="color:var(--ink)">${STAGE_LABEL[startStage]}</b> · 주제별로 완주하면 자동 승급돼요</span>
-      <button class="chip" style="cursor:pointer;margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink-soft)" onclick="startDiagnostic('${exploreDomain}')">다시 진단</button>
-    </div>`;
-  }
-
-  return `
-    <span class="eyebrow">EXPLORE</span>
-    <h1 class="screen-title">탐색</h1>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${domainChips}</div>
-    ${stageBar}
-    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;-webkit-overflow-scrolling:touch">${tagChips}</div>
-    ${exploreTag?`<div style="font-size:12px;color:var(--ink-soft);margin:6px 0 14px">#${exploreTag} · ${topics.length}개 주제 <button onclick="pickTag('${exploreTag}')" style="background:none;border:none;color:var(--redpen);cursor:pointer;font-family:inherit;font-size:12px;text-decoration:underline">필터 해제</button></div>`:`<div style="height:8px"></div>`}
-    <div class="topic-grid" style="display:flex;flex-direction:column;gap:8px">
-      ${topics.length?topics.map(topicCard).join(''):`<p style="font-size:13px;color:var(--ink-faint);padding:20px 0;text-align:center">해당하는 주제가 없어요.</p>`}
-    </div>`;
+  const subjectTopics = allTopics(exploreDomain);
+  const topics = exploreTag ? subjectTopics.filter(t=>(t.tags||[]).includes(exploreTag)) : subjectTopics;
+  const domainChips = [{id:'all',name:'전체'}, ...DOMAINS].map(x=>`<button type="button" class="explore-choice" id="explore-subject-${x.id}" aria-pressed="${x.id===exploreDomain}" onclick="goExplore('${x.id}')">${esc(x.name)}</button>`).join('');
+  const tags = [...new Set(subjectTopics.flatMap(t=>t.tags||[]))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const tagOptions = tags.map(tag=>`<option value="${esc(tag).replace(/"/g,'&quot;')}" ${exploreTag===tag?'selected':''}>#${esc(tag)}</option>`).join('');
+  const stageBar = exploreDomain==='all'?'':`<div class="explore-stage-summary"><span>기본 학습 단계 <b>${STAGE_LABEL[S.subjectStage[exploreDomain]||'ms']}</b></span><button type="button" class="explore-choice" onclick="startDiagnostic('${exploreDomain}')">${S.diagDone[exploreDomain]?'다시 진단':'수준 진단'}</button></div>`;
+  return `<span class="eyebrow">EXPLORE</span><h1 class="screen-title">탐색</h1><p class="explore-intro">과목을 고르고, 주제를 열어 나에게 맞는 단계로 시작해 보세요.</p>
+    <div class="explore-subjects" role="group" aria-label="과목">${domainChips}</div>${stageBar}
+    <details class="explore-filters" id="explore-filters" ${exploreTag?'open':''}><summary>태그로 좁혀보기${exploreTag?` · #${esc(exploreTag)}`:''}</summary><label for="explore-tag-select">태그</label><select id="explore-tag-select" onchange="pickTag(this.value)"><option value="">모든 태그</option>${tagOptions}</select></details>
+    <div class="explore-topic-list" aria-label="학습 주제">${topics.length?topics.map(topicCard).join(''):'<p class="explore-detail-note">해당하는 주제가 없어요.</p>'}</div>`;
 }
 
 let drillSubject = 'all';
